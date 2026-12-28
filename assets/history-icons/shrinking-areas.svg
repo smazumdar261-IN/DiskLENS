@@ -1,0 +1,24 @@
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="shkBg" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#062c26" />
+      <stop offset="100%" stop-color="#021a16" />
+    </linearGradient>
+    <linearGradient id="shkFolder" x1="4" y1="6" x2="20" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0d9488" />
+    </linearGradient>
+    <linearGradient id="shkArrow" x1="12" y1="8" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#a7f3d0" />
+    </linearGradient>
+  </defs>
+
+  <rect width="28" height="28" rx="14" fill="url(#shkBg)" />
+  <circle cx="14" cy="14" r="13" stroke="#10b981" stroke-opacity="0.3" stroke-width="1" />
+
+  <path d="M5 9.5C5 8.67157 5.67157 8 6.5 8H10.5858C10.9836 8 11.3652 8.15804 11.6464 8.43934L13.0607 9.85355C13.342 10.1348 13.7236 10.2929 14.1213 10.2929H19.5C20.3284 10.2929 21 10.9645 21 11.7929V18.5C21 19.3284 20.3284 20 19.5 20H6.5C5.67157 20 5 19.3284 5 18.5V9.5Z" fill="url(#shkFolder)" fill-opacity="0.75" />
+
+  <path d="M10 9.5L14.5 14L17 11.5L22 17.5" stroke="url(#shkArrow)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18.5 17.5H22V14" stroke="url(#shkArrow)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" aria-hidden="true">
+  <title>Largest Decrease</title>
+  <defs>
+    <linearGradient id="largest-decrease-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#6EE7B7" />
+    </linearGradient>
+  </defs>
+  <path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m3 3v7m6-7v7" stroke="url(#largest-decrease-grad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

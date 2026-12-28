@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DiskLENS — Native Linux Disk Space Analyzer</title>
+  <meta name="description" content="A fast, safe, offline Linux disk space analyzer and storage diagnostic suite built in Rust with egui, squarified treemaps, SHA-256 duplicate finder, FreeDesktop safe trash, and S.M.A.R.T. health." />
+  <link rel="icon" type="image/png" href="assets/brand_logo.png" />
+  <meta property="og:title" content="DiskLENS — Native Linux Disk Space Analyzer" />
+  <meta property="og:description" content="Sub-second multi-core filesystem scanning, squarified treemaps, 4-tier SHA-256 duplicate detection, safe trash cleanup, and S.M.A.R.T. drive health in safe Rust." />
+  <meta property="og:image" content="assets/icon_512.png" />
+  <meta name="theme-color" content="#0F0F0F" />
+  <style>
+    :root {
+      --page: #0F0F0F;
+      --track: #2B2B2B;
+      --accent: #F86102;
+      --accent-hi: #FF7A2A;
+      --accent-soft: #FBC7A6;
+      --text: #F4F4F4;
+      --text-secondary: #D0D0D0;
+      --text-muted: #A0A0A0;
+      --success: #6FD98A;
+      --warning: #FFC66B;
+      --error: #FF8F8A;
+      --glass-body: rgba(255, 255, 255, 0.035);
+      --glass-hover: rgba(255, 255, 255, 0.055);
+      --hairline: rgba(255, 255, 255, 0.09);
+      --hairline-hi: rgba(255, 255, 255, 0.16);
+      --specular: rgba(255, 255, 255, 0.18);
+      --radius-card: 18px;
+      --radius-btn: 12px;
+      --gap: 14px;
+      --font-sans: "Noto Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--page);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse 720px 460px at 88% 4%, rgba(248, 97, 2, 0.24), transparent 65%),
+        radial-gradient(ellipse 680px 440px at 10% 42%, rgba(248, 97, 2, 0.12), transparent 65%),
+        radial-gradient(ellipse 520px 360px at 52% 96%, rgba(251, 199, 166, 0.06), transparent 65%),
+        var(--page);
+      background-attachment: fixed;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: min(1140px, 100% - 36px);
+      margin: 0 auto;
+    }
+
+    /* Glass surface */
+    .glass {
+      position: relative;
+      background: var(--glass-body);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-card);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+      overflow: hidden;
+      transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.22s ease;
+    }
+
+    .glass::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 40px;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent);
+      border-top: 1px solid var(--specular);
+      border-radius: inherit;
+      pointer-events: none;
+    }
+
+    .glass:hover {
+      border-color: var(--hairline-hi);
+      background: var(--glass-hover);
+    }
+
+    .glass.lit {
+      border-color: rgba(248, 97, 2, 0.65);
+      box-shadow:
+        0 0 0 1px rgba(248, 97, 2, 0.22),
+        0 0 42px rgba(248, 97, 2, 0.16),
+        0 14px 36px rgba(0, 0, 0, 0.36);
+    }
+
+    /* Nav */
+    header.nav {
+      position: sticky;
+      top: 14px;
+      z-index: 40;
+      margin-top: 14px;
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 16px;
+      border-radius: 16px;
+      background: rgba(18, 18, 18, 0.72);
+      border: 1px solid var(--hairline);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-size: 16px;
+    }
+
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(248, 97, 2, 0.18);
+      border: 1px solid rgba(248, 97, 2, 0.45);
+      color: var(--accent-soft);
+      font-family: var(--font-mono);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 18px;
+      border-radius: var(--radius-btn);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.16s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-primary {
+      background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+      color: #FFFFFF;
+      box-shadow: 0 8px 24px rgba(248, 97, 2, 0.3);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 10px 30px rgba(248, 97, 2, 0.42);
+      transform: translateY(-1px);
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--hairline);
+      color: var(--text);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.09);
+      border-color: var(--hairline-hi);
+    }
+
+    .btn-sm {
+      height: 34px;
+      padding: 0 13px;
+      font-size: 12.5px;
+      border-radius: 10px;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 58px 0 34px;
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--accent-soft);
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(248, 97, 2, 0.14);
+      border: 1px solid rgba(248, 97, 2, 0.42);
+      margin-bottom: 18px;
+    }
+
+    .eyebrow .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-hi);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    h1.hero-title {
+      margin: 0 0 14px;
+      font-size: clamp(34px, 5vw, 52px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 700;
+    }
+
+    h1.hero-title span {
+      background: linear-gradient(120deg, #FFFFFF 20%, var(--accent-soft) 68%, var(--accent-hi) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-sub {
+      margin: 0 0 26px;
+      font-size: 15.5px;
+      color: var(--text-secondary);
+      max-width: 560px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--hairline);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+    }
+
+    .pill.ok {
+      background: #234829;
+      border-color: #3C7A48;
+      color: #9BEAAE;
+    }
+
+    /* Interactive treemap demo card */
+    .preview-card {
+      padding: 16px;
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+
+    .win-dots {
+      display: flex;
+      gap: 6px;
+    }
+
+    .win-dots span {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .win-dots span:first-child { background: var(--accent); }
+
+    .crumb {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--hairline);
+      padding: 3px 10px;
+      border-radius: 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+      text-align: center;
+    }
+
+    .preview-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent-soft);
+      white-space: nowrap;
+    }
+
+    .treemap {
+      display: grid;
+      grid-template-columns: 52% 48%;
+      grid-template-rows: 132px 92px;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tm-right-top {
+      display: grid;
+      grid-template-columns: 58% 42%;
+      gap: 6px;
+    }
+
+    .tm-right-bot {
+      display: grid;
+      grid-template-columns: 44% 32% 24%;
+      gap: 6px;
+    }
+
+    .tm-cell {
+      position: relative;
+      border-radius: 12px;
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
+      overflow: hidden;
+    }
+
+    .tm-cell:hover,
+    .tm-cell.active {
+      transform: scale(1.015);
+      filter: brightness(1.08);
+      border-color: rgba(255, 255, 255, 0.4);
+      z-index: 2;
+    }
+
+    .tm-cell .name {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .tm-cell .size {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      opacity: 0.9;
+    }
+
+    /* Official DESIGN.md category ramp */
+    .c0 { background: linear-gradient(145deg, #FF7A2A, #F86102); color: #1A0A00; }
+    .c1 { background: linear-gradient(145deg, #FFA770, #F28748); color: #1A0A00; }
+    .c2 { background: linear-gradient(145deg, #FBC7A6, #E5AB86); color: #1A0A00; }
+    .c3 { background: linear-gradient(145deg, #E8E8E8, #C8C8C8); color: #141414; }
+    .c4 { background: linear-gradient(145deg, #9A9A9A, #7B7B7B); color: #0F0F0F; }
+    .c5 { background: linear-gradient(145deg, #626262, #484848); color: #F4F4F4; }
+
+    .tm-detail {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid var(--hairline);
+      font-size: 12.5px;
+    }
+
+    .tm-detail strong {
+      color: var(--text);
+    }
+
+    .tm-detail span {
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    /* Stats strip */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--gap);
+      margin: 12px 0 54px;
+    }
+
+    .stat {
+      padding: 18px 20px;
+    }
+
+    .stat .val {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .stat .val.orange {
+      color: var(--accent-hi);
+    }
+
+    .stat .lbl {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    /* Section headings */
+    section {
+      padding: 26px 0 38px;
+    }
+
+    .section-head {
+      margin-bottom: 22px;
+    }
+
+    .section-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--accent-soft);
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      margin: 0 0 6px;
+      font-size: 28px;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+    }
+
+    .section-sub {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+      max-width: 680px;
+    }
+
+    /* Bento features */
+    .bento {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--gap);
+    }
+
+    .feature {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feature.span-2 {
+      grid-column: span 2;
+    }
+
+    .icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      background: rgba(248, 97, 2, 0.14);
+      border: 1px solid rgba(248, 97, 2, 0.36);
+      color: var(--accent-soft);
+    }
+
+    .feature h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .feature p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 6px;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--hairline);
+    }
+
+    /* Two-column install + shortcuts */
+    .split {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: var(--gap);
+    }
+
+    .panel {
+      padding: 22px;
+    }
+
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .panel p.muted {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .code-wrap {
+      position: relative;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--hairline);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+    }
+
+    .code-wrap pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+
+    .code-wrap .cmt { color: #7C7C7C; }
+    .code-wrap .cmd { color: var(--accent-soft); }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--hairline);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover {
+      border-color: rgba(248, 97, 2, 0.5);
+      color: var(--accent-soft);
+    }
+
+    /* Shortcuts list */
+    .kbd-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .kbd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent-soft);
+      background: rgba(248, 97, 2, 0.14);
+      border: 1px solid rgba(248, 97, 2, 0.36);
+      border-radius: 7px;
+      padding: 2px 8px;
+      white-space: nowrap;
+    }
+
+    /* Security bar */
+    .sec-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--gap);
+    }
+
+    .sec-item {
+      padding: 18px 20px;
+    }
+
+    .sec-item strong {
+      display: block;
+      font-size: 14.5px;
+      margin-bottom: 4px;
+    }
+
+    .sec-item span {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Footer */
+    footer {
+      padding: 28px 0 46px;
+      border-top: 1px solid var(--hairline);
+      margin-top: 24px;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+
+    .footer-links a:hover {
+      color: var(--accent-soft);
+    }
+
+    @media (max-width: 960px) {
+      .hero,
+      .split {
+        grid-template-columns: 1fr;
+      }
+      .bento {
+        grid-template-columns: 1fr 1fr;
+      }
+      .feature.span-2 {
+        grid-column: span 2;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .sec-grid {
+        grid-template-columns: 1fr;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .bento {
+        grid-template-columns: 1fr;
+      }
+      .feature.span-2 {
+        grid-column: span 1;
+      }
+      .treemap {
+        grid-template-columns: 1fr;
+        grid-template-rows: 110px 92px 86px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="nav">
+      <div class="nav-inner">
+        <a class="brand" href="#top">
+          <img src="assets/brand_logo.png" alt="DiskLENS Logo" />
+          <span>DiskLENS</span>
+          <span class="brand-tag">v0.2.0</span>
+        </a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="#features">Features</a>
+          <a href="#install">Build</a>
+          <a href="#shortcuts">Shortcuts</a>
+          <a href="#security">Privacy</a>
+        </nav>
+        <a class="btn btn-primary btn-sm" href="https://github.com/smazumdar261-IN/DiskLENS" target="_blank" rel="noopener">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.25 5.67.41.36.78 1.06.78 2.14 0 1.54-.01 2.79-.01 3.17 0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+          View on GitHub
+        </a>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div>
+          <div class="eyebrow"><span class="dot"></span> Native Rust · Wayland &amp; X11</div>
+          <h1 class="hero-title">See every byte.<br /><span>Reclaim with confidence.</span></h1>
+          <p class="hero-sub">
+            DiskLENS is an offline, GPU-accelerated Linux disk space analyzer and storage diagnostic suite built in safe Rust with <code style="font-family:var(--font-mono);color:var(--accent-soft)">eframe / egui</code>. Crawl drives with Rayon + <code style="font-family:var(--font-mono);color:var(--accent-soft)">statx</code>, inspect treemaps at 60 FPS, find SHA-256 duplicates, and clean safely without freezing your desktop.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#install">Build from Source</a>
+            <a class="btn btn-ghost" href="https://github.com/smazumdar261-IN/DiskLENS" target="_blank" rel="noopener">Source Repository</a>
+            <a class="btn btn-ghost" href="https://github.com/smazumdar261-IN/DiskLENS/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Changelog</a>
+          </div>
+          <div class="pill-row">
+            <span class="pill ok">Zero Telemetry</span>
+            <span class="pill">GPL-3.0</span>
+            <span class="pill">FreeDesktop Safe Trash</span>
+            <span class="pill">-xdev Boundary Isolation</span>
+          </div>
+        </div>
+
+        <div class="glass lit preview-card" aria-label="Interactive DiskLENS treemap preview">
+          <div class="preview-header">
+            <div class="win-dots"><span></span><span></span><span></span></div>
+            <div class="crumb" id="tm-crumb">~ / Storage Overview</div>
+            <div class="preview-badge">148.2 GB</div>
+          </div>
+          <div class="treemap">
+            <div class="tm-cell c0 active" style="grid-row: 1 / span 2;" data-path="~/Projects" data-size="58.4 GB (39.4%)" data-note="Rust target caches, containers &amp; repositories">
+              <div class="name">Projects</div>
+              <div class="size">58.4 GB</div>
+            </div>
+            <div class="tm-right-top">
+              <div class="tm-cell c1" data-path="~/Videos" data-size="31.2 GB (21.1%)" data-note="Exports, screen recordings &amp; raw footage">
+                <div class="name">Videos</div>
+                <div class="size">31.2 GB</div>
+              </div>
+              <div class="tm-cell c2" data-path="~/.cache" data-size="22.8 GB (15.4%)" data-note="Browser, toolchain &amp; thumbnail caches (safe trash)">
+                <div class="name">.cache</div>
+                <div class="size">22.8 GB</div>
+              </div>
+            </div>
+            <div class="tm-right-bot">
+              <div class="tm-cell c3" data-path="~/Downloads" data-size="16.9 GB (11.4%)" data-note="ISOs, archives &amp; duplicate installers">
+                <div class="name">Downloads</div>
+                <div class="size">16.9 GB</div>
+              </div>
+              <div class="tm-cell c4" data-path="~/Documents" data-size="11.5 GB (7.8%)" data-note="Workspaces &amp; local backups">
+                <div class="name">Docs</div>
+                <div class="size">11.5 GB</div>
+              </div>
+              <div class="tm-cell c5" data-path="Other" data-size="7.4 GB (4.9%)" data-note="Config, mail &amp; system assets">
+                <div class="name">Other</div>
+                <div class="size">7.4 GB</div>
+              </div>
+            </div>
+          </div>
+          <div class="tm-detail">
+            <div>
+              <strong id="tm-name">~/Projects</strong>
+              <div style="font-size:11.5px;color:var(--text-muted);" id="tm-note">Rust target caches, containers &amp; repositories</div>
+            </div>
+            <span id="tm-size">58.4 GB (39.4%)</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="stats-grid" aria-label="Project metrics">
+        <div class="glass stat">
+          <div class="val orange">65</div>
+          <div class="lbl">Rust source modules</div>
+        </div>
+        <div class="glass stat">
+          <div class="val">216</div>
+          <div class="lbl">Unit &amp; integration tests (30 files)</div>
+        </div>
+        <div class="glass stat">
+          <div class="val">60 FPS</div>
+          <div class="lbl">GPU-accelerated egui renderer</div>
+        </div>
+        <div class="glass stat">
+          <div class="val">0</div>
+          <div class="lbl">Telemetry or network trackers</div>
+        </div>
+      </div>
+
+      <section id="features">
+        <div class="section-head">
+          <div class="section-eyebrow">Capabilities</div>
+          <h2 class="section-title">Everything needed to audit Linux storage</h2>
+          <p class="section-sub">Engineered around non-blocking background workers, strict filesystem boundary isolation, and the Obsidian Liquid-Glass interface.</p>
+        </div>
+
+        <div class="bento">
+          <article class="glass feature span-2">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><path d="M12 3v9"/><path d="M15 12v9"/></svg>
+            </div>
+            <h3>Interactive Squarified Treemap &amp; Scoped Overview</h3>
+            <p>Explore nested directory hierarchies with Bruls–Huizing–van Wijk squarified layouts, live breadcrumbs, bloat diagnostics, quick preview modal, and vim-style navigation (<code style="font-family:var(--font-mono);color:var(--accent-soft)">j / k / /</code>).</p>
+            <div class="chip-list">
+              <span class="chip">rayon + statx</span>
+              <span class="chip">Root (/) targets</span>
+              <span class="chip">Breadcrumb drill-down</span>
+              <span class="chip">Command palette</span>
+            </div>
+          </article>
+
+          <article class="glass feature">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </div>
+            <h3>4-Tier SHA-256 Duplicates</h3>
+            <p>Fast size bucketing followed by multi-threaded chunked SHA-256 verification, smart selection helpers, and ranked duplicate groups.</p>
+            <div class="chip-list">
+              <span class="chip">sha2</span>
+              <span class="chip">Smart select</span>
+            </div>
+          </article>
+
+          <article class="glass feature">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+            </div>
+            <h3>Safe Trash &amp; Collector Drawer</h3>
+            <p>FreeDesktop-compliant trash migration, regenerable cache scanning, backup-before-delete, and a staging drawer to batch operations across views.</p>
+            <div class="chip-list">
+              <span class="chip">FreeDesktop Trash</span>
+              <span class="chip">Backup-before-delete</span>
+            </div>
+          </article>
+
+          <article class="glass feature">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </div>
+            <h3>DoD 5220.22-M Secure Shredder</h3>
+            <p>Explicit opt-in 3-pass overwrite shredder with dedicated confirmation modal for irreversible removal when standard trash isn't enough.</p>
+            <div class="chip-list">
+              <span class="chip">3-pass overwrite</span>
+              <span class="chip">Explicit opt-in</span>
+            </div>
+          </article>
+
+          <article class="glass feature">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            </div>
+            <h3>S.M.A.R.T. Drive Health</h3>
+            <p>Async <code style="font-family:var(--font-mono);color:var(--accent-soft)">smartctl</code> polling for NVMe, SATA, and SCSI drives: temperatures, wear levels, short self-tests, SSD <code style="font-family:var(--font-mono);color:var(--accent-soft)">fstrim</code>, and Btrfs subvolume diagnostics.</p>
+            <div class="chip-list">
+              <span class="chip">NVMe / SATA</span>
+              <span class="chip">Btrfs &amp; fstrim</span>
+            </div>
+          </article>
+
+          <article class="glass feature">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+            </div>
+            <h3>Volumes V2 &amp; Real-Time Sync</h3>
+            <p>Multi-volume dashboard with ring gauges, filesystem filters, mount point search, and non-blocking periodic free-space sync after every cleanup.</p>
+            <div class="chip-list">
+              <span class="chip">ext4 / btrfs / xfs</span>
+              <span class="chip">Live sync</span>
+            </div>
+          </article>
+
+          <article class="glass feature span-2">
+            <div class="icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+            </div>
+            <h3>Storage History, Snapshots &amp; Anti-Freeze Engine</h3>
+            <p>Track growth over time with custom date ranges and folder-level <code style="font-family:var(--font-mono);color:var(--accent-soft)">A → B</code> snapshot diffs. Every filesystem, hashing, and subprocess call runs off the UI thread over bounded <code style="font-family:var(--font-mono);color:var(--accent-soft)">crossbeam-channel</code> queues with a 2.5s watchdog monitor to eliminate Linux window-manager freeze dialogs.</p>
+            <div class="chip-list">
+              <span class="chip">A → B diffs</span>
+              <span class="chip">2.5s watchdog</span>
+              <span class="chip">Idle repaint budgeting</span>
+              <span class="chip">Virtualized logs</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="install">
+        <div class="split">
+          <div class="glass panel">
+            <h3>Build from Source</h3>
+            <p class="muted">Requires Rust 1.75+ and Linux X11 / Wayland development libraries (Debian / Ubuntu shown).</p>
+            <div class="code-wrap">
+              <button class="copy-btn" data-copy="deps">Copy</button>
+              <pre id="deps"><span class="cmt"># Install graphics &amp; windowing prerequisites</span>
+<span class="cmd">sudo apt install</span> build-essential libxcb-render0-dev libxcb-shape0-dev \
+  libxcb-xfixes0-dev libxkbcommon-dev libwayland-dev</pre>
+            </div>
+            <div class="code-wrap">
+              <button class="copy-btn" data-copy="build">Copy</button>
+              <pre id="build"><span class="cmt"># Clone and compile optimized release binary</span>
+<span class="cmd">git clone</span> https://github.com/smazumdar261-IN/DiskLENS.git
+<span class="cmd">cd</span> DiskLENS
+<span class="cmd">cargo build</span> --release
+<span class="cmd">./target/release/disk-lens</span></pre>
+            </div>
+            <div class="code-wrap" style="margin-bottom:0">
+              <button class="copy-btn" data-copy="tests">Copy</button>
+              <pre id="tests"><span class="cmt"># Run all 216 unit &amp; integration tests</span>
+<span class="cmd">cargo test</span></pre>
+            </div>
+          </div>
+
+          <div class="glass panel" id="shortcuts">
+            <h3>Keyboard Shortcuts</h3>
+            <p class="muted">Navigate every view and trigger scans without leaving the keyboard.</p>
+            <div class="kbd-list">
+              <div class="kbd-row"><span>Global Command Palette</span><kbd>Ctrl + K</kbd></div>
+              <div class="kbd-row"><span>History Back / Forward</span><kbd>Alt + ← / →</kbd></div>
+              <div class="kbd-row"><span>Overview Dashboard</span><kbd>1</kbd></div>
+              <div class="kbd-row"><span>Duplicates Finder (SHA-256)</span><kbd>2</kbd></div>
+              <div class="kbd-row"><span>Safe Trash Manager</span><kbd>3</kbd></div>
+              <div class="kbd-row"><span>History &amp; Snapshot Growth</span><kbd>4</kbd></div>
+              <div class="kbd-row"><span>Volumes &amp; Mount Points</span><kbd>M</kbd></div>
+              <div class="kbd-row"><span>Drive Health (S.M.A.R.T.)</span><kbd>H</kbd></div>
+              <div class="kbd-row"><span>System Logs</span><kbd>L</kbd></div>
+              <div class="kbd-row"><span>Instant Rescan</span><kbd>R</kbd></div>
+              <div class="kbd-row"><span>Settings &amp; Exclusions</span><kbd>, / S</kbd></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="security">
+        <div class="section-head">
+          <div class="section-eyebrow">Privacy &amp; Safety</div>
+          <h2 class="section-title">Designed for local-only trust</h2>
+        </div>
+        <div class="sec-grid">
+          <div class="glass sec-item">
+            <strong>Zero Network Phone-Home</strong>
+            <span>Scan trees, filenames, and SMART metrics never leave your machine. Outbound links open only when you click them.</span>
+          </div>
+          <div class="glass sec-item">
+            <strong>Strict Mount Isolation</strong>
+            <span>Enforces <code style="font-family:var(--font-mono);color:var(--accent-soft)">-xdev</code> boundary safety so scans avoid network shares, pseudo-filesystems (<code style="font-family:var(--font-mono)">/proc</code>, <code style="font-family:var(--font-mono)">/sys</code>), and separate mounts.</span>
+          </div>
+          <div class="glass sec-item">
+            <strong>Non-Destructive Defaults</strong>
+            <span>Cleanup actions move files to FreeDesktop Trash with confirmation dialogs; permanent shredding requires explicit opt-in.</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="footer-inner">
+        <div>
+          <strong style="color:var(--text)">DiskLENS</strong> · Built by Sayantan Mazumdar (<a href="https://github.com/smazumdar261-IN" target="_blank" rel="noopener" style="color:var(--accent-soft)">@smazumdar261-IN</a>) · GPL-3.0
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/smazumdar261-IN/DiskLENS" target="_blank" rel="noopener">Repository</a>
+          <a href="https://github.com/smazumdar261-IN/DiskLENS/issues" target="_blank" rel="noopener">Issues</a>
+          <a href="https://github.com/smazumdar261-IN/DiskLENS/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+          <a href="https://github.com/smazumdar261-IN/DiskLENS/blob/main/DESIGN.md" target="_blank" rel="noopener">Design System</a>
+          <a href="https://github.com/smazumdar261-IN/DiskLENS/blob/main/SECURITY.md" target="_blank" rel="noopener">Security</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // Interactive treemap preview
+    const cells = document.querySelectorAll('.tm-cell');
+    const nameEl = document.getElementById('tm-name');
+    const noteEl = document.getElementById('tm-note');
+    const sizeEl = document.getElementById('tm-size');
+    const crumbEl = document.getElementById('tm-crumb');
+
+    cells.forEach((cell) => {
+      const update = () => {
+        cells.forEach((c) => c.classList.remove('active'));
+        cell.classList.add('active');
+        nameEl.textContent = cell.dataset.path;
+        noteEl.textContent = cell.dataset.note;
+        sizeEl.textContent = cell.dataset.size;
+        crumbEl.textContent = cell.dataset.path + ' / Treemap';
+      };
+      cell.addEventListener('mouseenter', update);
+      cell.addEventListener('click', update);
+    });
+
+    // Copy buttons
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pre = document.getElementById(btn.dataset.copy);
+        if (!pre) return;
+        const text = pre.innerText.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n').trim();
+        try {
+          await navigator.clipboard.writeText(text);
+          const orig = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        } catch {
+          btn.textContent = 'Select';
+        }
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="expBg" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#451a22" />
+      <stop offset="100%" stop-color="#2a0d14" />
+    </linearGradient>
+    <linearGradient id="expFolder" x1="4" y1="6" x2="20" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fb7185" />
+      <stop offset="100%" stop-color="#e11d48" />
+    </linearGradient>
+    <linearGradient id="expArrow" x1="12" y1="20" x2="22" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f43f5e" />
+      <stop offset="100%" stop-color="#fda4af" />
+    </linearGradient>
+  </defs>
+
+  <rect width="28" height="28" rx="14" fill="url(#expBg)" />
+  <circle cx="14" cy="14" r="13" stroke="#f43f5e" stroke-opacity="0.3" stroke-width="1" />
+
+  <path d="M5 9.5C5 8.67157 5.67157 8 6.5 8H10.5858C10.9836 8 11.3652 8.15804 11.6464 8.43934L13.0607 9.85355C13.342 10.1348 13.7236 10.2929 14.1213 10.2929H19.5C20.3284 10.2929 21 10.9645 21 11.7929V18.5C21 19.3284 20.3284 20 19.5 20H6.5C5.67157 20 5 19.3284 5 18.5V9.5Z" fill="url(#expFolder)" fill-opacity="0.75" />
+
+  <path d="M10 17.5L14.5 13L17 15.5L22 9.5" stroke="url(#expArrow)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18.5 9.5H22V13" stroke="url(#expArrow)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" aria-hidden="true">
+  <title>Compare Scans</title>
+  <defs>
+    <linearGradient id="compare-scans-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="100%" stop-color="#C4B5FD" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(1.2, 1.2) scale(0.9)">
+    <circle cx="18" cy="18" r="3" stroke="url(#compare-scans-grad)" stroke-width="2.2" fill="url(#compare-scans-grad)" fill-opacity="0.3" />
+    <circle cx="6" cy="6" r="3" stroke="url(#compare-scans-grad)" stroke-width="2.2" fill="url(#compare-scans-grad)" fill-opacity="0.3" />
+    <path d="M13 6h3a2 2 0 0 1 2 2v7" stroke="url(#compare-scans-grad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M11 18H8a2 2 0 0 1-2-2V9" stroke="url(#compare-scans-grad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

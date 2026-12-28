@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" aria-hidden="true">
+  <title>Average Daily Growth</title>
+  <defs>
+    <linearGradient id="daily-growth-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#FCD34D" />
+    </linearGradient>
+  </defs>
+  <path d="M3 19.5V15m6 4.5V11m6 8.5V7m6 12.5V4.5M2 20h20" stroke="url(#daily-growth-grad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="m3 12 6-4 5 1 7-6" stroke="#FFF0A3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

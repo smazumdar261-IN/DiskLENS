@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48" fill="none" aria-hidden="true">
+  <title>Usage Trend Over Time</title>
+  <defs>
+    <linearGradient id="trend-chart-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#7DD3FC" />
+    </linearGradient>
+  </defs>
+  <path d="M3 3v18h18" stroke="url(#trend-chart-grad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="m19 9-5 5-4-4-3 3" stroke="url(#trend-chart-grad)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
